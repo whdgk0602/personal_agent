@@ -1,0 +1,6 @@
+.omc/
+runtime/scheduled/.env
+runtime/scheduled/logs/
+__pycache__/
+.pytest_cache/
+.superpowers/
