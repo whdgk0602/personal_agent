@@ -1,0 +1,22 @@
+{
+  "workspaces": [
+    {"alias": ["부키부키", "부키부키 앱", "Bookii"], "path": "E:/BookiiBookii/Bookii", "kind": "repo"},
+    {"alias": ["부키부키 랜딩페이지", "랜딩페이지", "LandingPage"], "path": "E:/BookiiBookii/LandingPage-v1", "kind": "repo"},
+    {"alias": ["부키부키 관리자", "관리자", "admin"], "path": "E:/BookiiBookii/admin", "kind": "repo"},
+    {"alias": ["부키부키 자료"], "path": "E:/BookiiBookii", "kind": "files"},
+    {"alias": ["Bookids", "북키즈"], "path": "E:/Bookids", "kind": "repo"},
+    {"alias": ["afkathon"], "path": "E:/afkathon", "kind": "repo"},
+    {"alias": ["사이드프로젝트"], "path": "E:/사이드프로젝트", "kind": "container"},
+    {"alias": ["MyApplication"], "path": "E:/MyApplication", "kind": "repo"},
+    {"alias": ["Flo"], "path": "E:/Flo", "kind": "repo"}
+  ],
+  "blocked": [
+    "E:/flutter",
+    "E:/WinMerge",
+    "E:/AladinEbookViewer",
+    "E:/우분투",
+    "E:/우분투.txt",
+    "E:/*.mp4"
+  ],
+  "blog_contents": "E:/사이드프로젝트/blog_contents"
+}
