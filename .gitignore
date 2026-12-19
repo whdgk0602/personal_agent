@@ -4,3 +4,7 @@ runtime/scheduled/logs/
 __pycache__/
 .pytest_cache/
 .superpowers/
+
+# Claude 작업 기록 (GitHub 제외)
+docs/superpowers/
+logs/
