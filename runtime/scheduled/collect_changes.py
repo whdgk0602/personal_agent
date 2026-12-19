@@ -47,7 +47,7 @@ def discover_repos(workspaces_file: Path) -> list[Path]:
         if w["kind"] == "repo":
             candidates = [root]
         elif w["kind"] == "container":
-            candidates = sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []
+            candidates = sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith(".")) if root.is_dir() else []
         else:
             continue
         for c in candidates:
@@ -81,7 +81,8 @@ def _valid_ancestor(repo: Path, sha: str, branch: str) -> bool:
 def _commit_details(repo: Path, sha: str) -> Commit:
     out = _git(repo, "show", "-s", "--format=%H%x1f%cI%x1f%s%x1f%b", sha).stdout
     full, date, subject, body = (out.split("\x1f") + ["", "", "", ""])[:4]
-    files = _git(repo, "show", "--format=", "--name-only", sha).stdout.split()
+    raw = _git(repo, "-c", "core.quotepath=off", "show", "--format=", "--name-only", "-z", sha).stdout
+    files = [f for f in raw.split("\0") if f.strip()]
     return Commit(sha=full.strip(), date=date.strip(), subject=subject.strip(), body=body.strip(), files=files)
 
 
@@ -111,22 +112,32 @@ def _load_state(state_file: Path) -> dict[str, str]:
 
 def scan(workspaces_file: Path, state_file: Path, now: datetime) -> dict:
     state = _load_state(state_file)
-    repos = []
+    repos, warnings = [], []
     for repo in discover_repos(workspaces_file):
-        branch = default_branch(repo)
-        key = str(repo)
-        commits = new_commits(repo, branch, state.get(key), now)
-        if not commits:
+        try:
+            entry = _scan_repo(repo, state.get(str(repo)), now)
+        except subprocess.CalledProcessError as e:
+            warnings.append(f"{repo}: 건너뜀 ({(e.stderr or '').strip()[:200]})")
             continue
-        remote = _git(repo, "remote", "get-url", "origin", check=False)
-        repos.append({
-            "path": key,
-            "branch": branch,
-            "remote_url": normalize_remote(remote.stdout) if remote.returncode == 0 else "",
-            "head": _git(repo, "rev-parse", branch).stdout.strip(),
-            "commits": [asdict(c) for c in commits],
-        })
-    return {"scanned_at": now.isoformat(), "repos": repos}
+        if entry:
+            repos.append(entry)
+    return {"scanned_at": now.isoformat(), "repos": repos, "warnings": warnings}
+
+
+def _scan_repo(repo: Path, since_sha: str | None, now: datetime) -> dict | None:
+    _git(repo, "rev-parse", "--verify", "HEAD")  # 커밋 없는 저장소는 여기서 예외 → 건너뜀
+    branch = default_branch(repo)
+    commits = new_commits(repo, branch, since_sha, now)
+    if not commits:
+        return None
+    remote = _git(repo, "remote", "get-url", "origin", check=False)
+    return {
+        "path": str(repo),
+        "branch": branch,
+        "remote_url": normalize_remote(remote.stdout) if remote.returncode == 0 else "",
+        "head": _git(repo, "rev-parse", branch).stdout.strip(),
+        "commits": [asdict(c) for c in commits],
+    }
 
 
 def commit_state(changes: dict, state_file: Path) -> None:
@@ -156,6 +167,8 @@ def main(argv: list[str] | None = None) -> int:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(changes, ensure_ascii=False, indent=2), encoding="utf-8")
         n = sum(len(r["commits"]) for r in changes["repos"])
+        for w in changes["warnings"]:
+            print(f"경고: {w}")
         print(f"저장소 {len(changes['repos'])}개, 커밋 {n}개")
         return 0 if changes["repos"] else NO_CHANGES_EXIT
     changes = json.loads(Path(a.changes).read_text(encoding="utf-8"))

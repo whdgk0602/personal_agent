@@ -31,9 +31,11 @@ description: keder가 Discord로 전달한 업무 요청(코드·문서 수정 �
 ## 3. 작업 공간 만들기
 - git 저장소인지 확인: `git -C <경로> rev-parse --is-inside-work-tree`.
 - **git이 아니면** 수정하지 말고 Discord로 "git 저장소가 아니라 되돌릴 수 없습니다. 그래도 진행할까요?"라고 묻는다. 허락하면 원본에서 작업하되 바꾼 파일 목록을 꼼꼼히 기록한다.
+- 브랜치를 바꾸지 말 것: keder의 작업 사본에서 `git switch`/`checkout`을 하지 않는다.
 - 기본 브랜치: `git -C <경로> symbolic-ref --short refs/remotes/origin/HEAD` (앞의 `origin/` 제거). 실패하면 `main` → `master` → `develop` 중 존재하는 것. keder가 브랜치를 명시하면 그것.
 - worktree 생성 (keder의 작업 사본·미커밋 변경은 건드리지 않는다):
-  `git -C <경로> worktree add "<경로의 상위>/.keder2-worktrees/<저장소명>-<YYYYMMDD>-<짧은제목>" -b keder2/<YYYYMMDD>-<짧은제목> <기본브랜치>`
+  `git -C <경로> worktree add "E:/사이드프로젝트/.keder2-worktrees/<저장소명>-<YYYYMMDD>-<짧은제목>" -b keder2/<YYYYMMDD>-<짧은제목> <기본브랜치>`
+  (worktree 위치는 항상 `workspaces.json`의 `worktree_root` = `E:/사이드프로젝트/.keder2-worktrees`. 이 폴더만 쓰기 허용되어 있다.)
 - 이후 모든 수정은 **worktree 안에서만** 한다.
 
 ## 4. 작업

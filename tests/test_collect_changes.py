@@ -138,3 +138,32 @@ def test_scan_cli_exit_code_3_when_no_changes(tmp_path):
 def test_normalize_remote_ssh_and_https():
     assert cc.normalize_remote("git@github.com:whdgk/repo.git\n") == "https://github.com/whdgk/repo"
     assert cc.normalize_remote("https://github.com/a/b.git") == "https://github.com/a/b"
+
+
+def test_scan_skips_broken_repo_and_continues(tmp_path):
+    good = tmp_path / "side" / "good"
+    make_repo(good, [("A", NOW - timedelta(days=1))])
+    unborn = tmp_path / "side" / "unborn"
+    unborn.mkdir()
+    git(unborn, "init", "-q")
+    ws = write_ws(tmp_path, [{"alias": ["s"], "path": str(tmp_path / "side"), "kind": "container"}])
+    changes = cc.scan(ws, tmp_path / "s.json", NOW)
+    assert [Path(r["path"]).name for r in changes["repos"]] == ["good"]
+    assert any("unborn" in w for w in changes["warnings"])
+
+
+def test_container_skips_dot_directories(tmp_path):
+    make_repo(tmp_path / "side" / ".keder2-worktrees", [("x", NOW)])
+    make_repo(tmp_path / "side" / "real", [("x", NOW)])
+    ws = write_ws(tmp_path, [{"alias": ["s"], "path": str(tmp_path / "side"), "kind": "container"}])
+    assert [p.name for p in cc.discover_repos(ws)] == ["real"]
+
+
+def test_files_with_korean_and_spaces(tmp_path):
+    repo = tmp_path / "r"
+    make_repo(repo, [("A", NOW - timedelta(days=2))])
+    (repo / "독서 카드.md").write_text("x", encoding="utf-8")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "B", date=NOW - timedelta(days=1))
+    (c,) = cc.new_commits(repo, "main", git(repo, "rev-parse", "HEAD~1"), NOW)
+    assert c.files == ["독서 카드.md"]

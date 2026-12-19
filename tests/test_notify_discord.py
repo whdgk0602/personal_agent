@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -78,3 +79,45 @@ def test_non_2xx_raises(monkeypatch):
     monkeypatch.setattr(nd.requests, "post", lambda *a, **k: FakeResp(400))
     with pytest.raises(RuntimeError):
         nd.send("https://hook", "x", [])
+
+
+def _report(tmp_path, name, draft_title):
+    d = tmp_path / f"{name}.md"
+    d.write_text(f"# {draft_title}", encoding="utf-8")
+    r = tmp_path / f"{name}.json"
+    r.write_text(json.dumps({"summary": name, "drafts": [str(d)], "weekly": [], "notes_updated": []},
+                            ensure_ascii=False), encoding="utf-8")
+    return r
+
+
+def test_send_reports_sends_pending_then_new_and_removes_sent(calls, tmp_path):
+    pending = tmp_path / "pending"
+    pending.mkdir()
+    old = _report(pending, "old", "지난번 초안")
+    new = _report(tmp_path, "new", "새 초안")
+    sent = nd.send_reports("https://hook", [old, new])
+    assert sent == [old, new]
+    assert "지난번 초안" in calls[0]["content"] and "새 초안" in calls[1]["content"]
+
+
+def test_cli_moves_failed_report_to_pending(tmp_path, monkeypatch):
+    monkeypatch.setattr(nd.requests, "post", lambda *a, **k: FakeResp(500))
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://hook")
+    state = tmp_path / ".state"
+    state.mkdir()
+    report = _report(state, "last-run", "실패할 초안")
+    code = nd.main(["--report", str(report), "--pending-dir", str(state / "pending")])
+    assert code == 1
+    assert not report.exists()
+    assert len(list((state / "pending").glob("*.json"))) == 1
+
+
+def test_cli_success_clears_pending(calls, tmp_path, monkeypatch):
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://hook")
+    state = tmp_path / ".state"
+    (state / "pending").mkdir(parents=True)
+    _report(state / "pending", "old", "지난번 초안")
+    report = _report(state, "last-run", "새 초안")
+    assert nd.main(["--report", str(report), "--pending-dir", str(state / "pending")]) == 0
+    assert list((state / "pending").glob("*.json")) == []
+    assert len(calls) == 2

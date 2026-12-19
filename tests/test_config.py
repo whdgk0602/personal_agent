@@ -81,3 +81,34 @@ def test_workspace_kinds_and_aliases():
     for w in ws["workspaces"]:
         assert w["kind"] in {"repo", "container", "files"}
         assert w["alias"], w
+
+
+def test_powershell_tool_has_same_denies():
+    deny = set(load(SETTINGS)["permissions"]["deny"])
+    for rule in [
+        "PowerShell(git push*)",
+        "PowerShell(git -C * push*)",
+        "PowerShell(git reset --hard*)",
+        "PowerShell(git -C * reset --hard*)",
+        "PowerShell(Remove-Item *-Recurse*)",
+        "PowerShell(rm -r*)",
+        "Bash(git push)",
+        "Bash(git -C * push)",
+    ]:
+        assert rule in deny, rule
+
+
+def test_powershell_tool_has_git_allows_without_switch():
+    allow = load(SETTINGS)["permissions"]["allow"]
+    assert "PowerShell(git status*)" in allow
+    assert "PowerShell(git -C * commit*)" in allow
+    assert not any("git switch" in r or "git -C * switch" in r for r in allow)
+
+
+def test_worktree_root_is_allowed_and_used_by_skill():
+    ws, s = load(WORKSPACES), load(SETTINGS)
+    root = ws["worktree_root"]
+    assert norm_dir(root) in {norm_dir(d) for d in s["permissions"]["additionalDirectories"]}
+    skill = (ROOT / ".claude/skills/handle-request/SKILL.md").read_text(encoding="utf-8")
+    assert root in skill
+    assert "상위>/.keder2-worktrees" not in skill

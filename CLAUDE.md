@@ -24,6 +24,7 @@ keder의 로컬 프로젝트에서 직접 처리하고 결과를 보고한다. �
 | MyApplication | `E:/MyApplication` |
 | Flo | `E:/Flo` |
 
+업무 작업용 worktree: `E:/사이드프로젝트/.keder2-worktrees` (여기서만 작업).
 블로그 글감 출력: `E:/사이드프로젝트/blog_contents` (`E:/사이드프로젝트/blog`는 별도 개발 프로젝트이니 건드리지 않는다).
 
 **규칙**

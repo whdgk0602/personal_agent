@@ -9,6 +9,7 @@ import argparse
 import json
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import requests
@@ -99,19 +100,49 @@ def send(url: str, content: str, files: list[Path]) -> None:
         _post(url, "", batch)
 
 
+def send_reports(url: str, reports: list[Path]) -> list[Path]:
+    """보고 파일들을 순서대로 보낸다. 성공한 것들을 돌려주고, 하나라도 실패하면 거기서 멈춘다."""
+    sent = []
+    for r in reports:
+        content, files = build_message(json.loads(Path(r).read_text(encoding="utf-8")))
+        if content:
+            try:
+                send(url, content, files)
+            except (RuntimeError, requests.RequestException) as e:
+                print(f"전송 실패: {r.name}: {e}")
+                break
+        sent.append(r)
+    return sent
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--report", required=True)
+    ap.add_argument("--pending-dir", default=None, help="이전에 못 보낸 보고를 모아 두는 폴더")
     ap.add_argument("--env", default=str(Path(__file__).with_name(".env")))
     a = ap.parse_args(argv)
-    report = json.loads(Path(a.report).read_text(encoding="utf-8"))
-    content, files = build_message(report)
-    if not content:
-        print("보낼 초안·주간 요약 없음")
+    report = Path(a.report)
+    pending_dir = Path(a.pending_dir) if a.pending_dir else report.parent / "pending"
+    queue = sorted(pending_dir.glob("*.json")) if pending_dir.is_dir() else []
+    if report.exists():
+        queue.append(report)
+    if not queue:
+        print("보낼 보고 없음")
         return 0
-    send(load_webhook_url(Path(a.env)), content, files)
-    print(f"전송 완료: 파일 {len(files)}개")
-    return 0
+    try:
+        url = load_webhook_url(Path(a.env))
+    except RuntimeError as e:
+        print(e)
+        sent = []
+    else:
+        sent = send_reports(url, queue)
+    for r in sent:
+        r.unlink()
+    if report.exists():  # 이번 보고를 못 보냈으면 다음 실행 때 다시 보내도록 대기열로
+        pending_dir.mkdir(parents=True, exist_ok=True)
+        report.replace(pending_dir / f"{datetime.now():%Y%m%d-%H%M%S}.json")
+    print(f"보고 {len(sent)}/{len(queue)}건 처리")
+    return 0 if len(sent) == len(queue) else 1
 
 
 if __name__ == "__main__":
